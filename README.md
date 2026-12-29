@@ -125,6 +125,8 @@ http.HandleFunc("/hooks/entropost", func(w http.ResponseWriter, r *http.Request)
 		// event.Data.Recipient, event.Data.DSN, event.Data.Detail
 	case entropost.EventScheduled:
 		// event.Data.ScheduledAt
+	case entropost.EventReceived:
+		// mail that reached your mailbox: event.Received.Recipients, .From, .Text
 	}
 	// event.Data.Tags are the send's own labels
 	w.WriteHeader(http.StatusNoContent)

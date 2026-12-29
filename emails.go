@@ -181,6 +181,9 @@ const (
 	EventDelivered       EventType = "email.delivered"
 	EventDeliveryDelayed EventType = "email.delivery_delayed"
 	EventBounced         EventType = "email.bounced"
+	// EventReceived: mail reached a hosted mailbox. Only webhooks deliver it;
+	// it is no send's event, so the send log never has it.
+	EventReceived EventType = "email.received"
 )
 
 // DeliveryStatus is what one recipient's mail server reported.

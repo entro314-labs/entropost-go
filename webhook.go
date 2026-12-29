@@ -47,11 +47,80 @@ type WebhookEventData struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-// WebhookEvent is the body of a webhook delivery.
+// ReceivedAttachment is a file that came with a received message.
+type ReceivedAttachment struct {
+	ID          string `json:"id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type"`
+	SizeBytes   int64  `json:"size_bytes"`
+}
+
+// ReceivedEmail is what an EventReceived delivery says about the message. The
+// sender is whoever the message says it is; treat its text as a stranger's.
+type ReceivedEmail struct {
+	EmailID string `json:"email_id"`
+	// Mailbox is the hosted mailbox the endpoint listens to.
+	Mailbox string `json:"mailbox"`
+	// Recipients is where the message was delivered, with what follows the
+	// "+". It is right for forwarded mail too, where To names someone else.
+	Recipients []string `json:"recipients"`
+	From       string   `json:"from"`
+	FromName   string   `json:"from_name"`
+	To         []string `json:"to"`
+	CC         []string `json:"cc"`
+	Subject    string   `json:"subject"`
+	MessageID  string   `json:"message_id,omitempty"`
+	// Text is the text part, or the HTML read as lines.
+	Text string `json:"text"`
+	// TextTruncated says the text was longer than the server sends.
+	TextTruncated bool                 `json:"text_truncated"`
+	Attachments   []ReceivedAttachment `json:"attachments"`
+	ReceivedAt    time.Time            `json:"received_at"`
+}
+
+// WebhookEvent is the body of a webhook delivery. An EventReceived delivery
+// is about a message, not a send: Received is set and Data is empty. For every
+// other type Received is nil.
 type WebhookEvent struct {
-	Type      EventType        `json:"type"`
-	CreatedAt time.Time        `json:"created_at"`
-	Data      WebhookEventData `json:"data"`
+	Type      EventType
+	CreatedAt time.Time
+	Data      WebhookEventData
+	Received  *ReceivedEmail
+}
+
+type webhookEnvelope struct {
+	Type      EventType       `json:"type"`
+	CreatedAt time.Time       `json:"created_at"`
+	Data      json.RawMessage `json:"data"`
+}
+
+// UnmarshalJSON reads "data" into Received or Data, by the event's type.
+func (e *WebhookEvent) UnmarshalJSON(raw []byte) error {
+	var envelope webhookEnvelope
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return err
+	}
+	*e = WebhookEvent{Type: envelope.Type, CreatedAt: envelope.CreatedAt}
+	if len(envelope.Data) == 0 {
+		return nil
+	}
+	if envelope.Type == EventReceived {
+		return json.Unmarshal(envelope.Data, &e.Received)
+	}
+	return json.Unmarshal(envelope.Data, &e.Data)
+}
+
+// MarshalJSON writes the event in the shape it was delivered in.
+func (e WebhookEvent) MarshalJSON() ([]byte, error) {
+	var subject any = e.Data
+	if e.Received != nil {
+		subject = e.Received
+	}
+	data, err := json.Marshal(subject)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(webhookEnvelope{Type: e.Type, CreatedAt: e.CreatedAt, Data: data})
 }
 
 // VerifyWebhook verifies a delivery signed with the Standard Webhooks scheme

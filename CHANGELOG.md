@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `VerifyWebhook` knows `email.received`, the mail that reaches a hosted mailbox: `EventReceived`, with
+  the message in `WebhookEvent.Received` (`ReceivedEmail`, `ReceivedAttachment`). `Data` is empty for it.
+
 ### Removed
 
 - Automated test suite and CI test steps.
